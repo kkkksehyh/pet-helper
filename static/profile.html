@@ -1,0 +1,62 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>우리 아이 정보 · 첫 반려생활 도우미</title>
+<link rel=stylesheet href='https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css'>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:#FBF7F0;color:#3B2F2A;font:16px/1.6 Pretendard,sans-serif;display:flex;justify-content:center;padding:32px 20px}
+button,input{font:inherit;color:inherit}button{background:none;border:none;cursor:pointer}button:hover{filter:brightness(.93)}button:disabled{opacity:.45}
+main{width:min(560px,100%)}
+header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+header a{color:#3B2F2A;text-decoration:none;font-size:22px;line-height:1}
+h1{font-size:21px;font-weight:700;margin:0}
+small{color:#78685e;font-size:13px}
+.primary{background:#D9774B;color:white;font-weight:600;padding:12px 18px;border-radius:12px;width:100%;margin-top:10px}
+.chip{border:1px solid #d9cbbd;border-radius:28px;padding:9px 15px;margin:4px 6px 0 0;font-size:14px;background:#fffdfa}
+.danger{color:#ae4826}
+.avatar{object-fit:cover;border-radius:50%;width:112px;height:112px;margin:20px auto 14px;display:block;background:#f3ebe0}
+label{display:block;font-weight:600;margin-bottom:6px;color:#5c4a40;margin-top:18px}
+input{display:block;width:100%;border:1px solid #ded3c7;padding:12px 14px;border-radius:10px;background:white;font-size:15px}
+input:focus{outline:none;border-color:#d9774b}
+#problem{min-height:20px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#3B2F2A;color:white;padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s}
+#toast.show{opacity:1}
+</style>
+<body>
+<main>
+<header><a href=index.html aria-label='채팅으로 돌아가기'>←</a><h1>우리 아이 정보</h1></header>
+<small>이 기기에만 저장돼요. 대화에서 확인한 정보도 반영해요.</small>
+<img class=avatar id=preview alt="프로필 사진">
+<center><button class=chip id=change>사진 변경</button><button class=chip id=erase>사진 삭제</button><input type=file accept="image/*" hidden id=file></center>
+<form id=edit>
+<label>이름<input name=name maxlength=50></label>
+<label>나이<input name=age maxlength=50></label>
+<label>견종<input name=breed maxlength=50></label>
+<label>지역<input name=region maxlength=50></label>
+<p id=problem class=danger role=alert></p>
+<button class=primary id=store>변경사항 저장</button>
+</form>
+<center><button class="danger chip" id=clear style="margin-top:16px">정보 지우기</button></center>
+</main>
+<div id=toast role=status></div>
+<script>
+const key='pet-guide-v1',$=id=>document.getElementById(id);
+let state={};try{state=JSON.parse(localStorage.getItem(key))||{}}catch{$('problem').textContent='저장된 정보를 읽지 못했어요.'}
+let photo=state.photo||'';
+function render(){$('preview').src=photo||'dog.png';let p=state.pet||{};for(let k of ['name','age','breed','region'])$('edit').elements[k].value=p[k]||''}
+render();
+function toast(msg){let t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2600)}
+$('change').onclick=()=>$('file').click();
+$('erase').onclick=()=>{photo='';render()};
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;let btn=$('store');btn.disabled=true;$('problem').textContent='';
+ try{let im=await createImageBitmap(f),c=document.createElement('canvas'),s=Math.min(1,400/Math.max(im.width,im.height));
+  c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));
+  let g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);im.close();
+  photo=c.toDataURL('image/jpeg',.84);render()}
+ catch{$('problem').textContent='사진을 읽지 못했어요.'}
+ finally{btn.disabled=false;e.target.value=''}};
+$('edit').onsubmit=e=>{e.preventDefault();let next={...state,pet:Object.fromEntries(new FormData(e.target)),photo};
+ try{localStorage.setItem(key,JSON.stringify(next));state=next;toast('우리 아이 정보가 저장되었어요.')}
+ catch{$('problem').textContent='저장하지 못했어요. 기기의 저장 공간을 확인하세요.'}};
+$('clear').onclick=()=>{if(!confirm('사진, 아이 정보, 체크 기록과 현재 대화를 지울까요?'))return;
+ try{localStorage.removeItem(key);state={};photo='';render();toast('정보를 지웠어요.')}
+ catch{$('problem').textContent='정보를 지우지 못했어요.'}};
+</script>
+</body></html>
