@@ -1,4 +1,4 @@
-const MOCK=true, BASE='';
+const MOCK=false, BASE='';
 async function api(path,data){
      if(path==='/animals'){let r=await fetch('/animals?'+new URLSearchParams(data));if(!r.ok)throw Error();return r.json()}
  if(!MOCK){let get=path==='/animals',r=await fetch(BASE+path+(get?'?'+new URLSearchParams(data):''),get?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error();return r.json()}
