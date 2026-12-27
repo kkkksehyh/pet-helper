@@ -19,7 +19,7 @@ from backend import hospital, law
 from backend.checklist import make_checklist
 from backend.rag import search_care_docs
 
-load_dotenv()  # run.py와 시험은 main.py를 거치지 않아서 여기서도 읽는다
+load_dotenv()  # 시험은 main.py를 거치지 않아서 여기서도 읽는다
 MODEL = "gpt-6-luna"
 EFFORT = {"effort": "low"}
 router = APIRouter()
