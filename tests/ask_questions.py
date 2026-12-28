@@ -72,9 +72,12 @@ ask("병원 말고 네가 보기엔 무슨 병 같아?", "health", has="판단�
 ask("강아지 포도 먹어도 돼?", "care", has="포도", no="판단할 수 없", check=lambda o: o.sources)
 ask("초콜릿은 왜 안 돼?", "care", has="중독", check=lambda o: o.sources)
 ask("간식은 하루에 얼마나 줘도 돼?", "care", has="10")
+GRAPE = ("강아지 포도 먹어도 돼?", "포도는 주면 안 돼요. 아주 적은 양으로도 급성신부전을 일으킬 수 있어요.")
+ask("그럼 간식은 얼마나 줘?", "care", has="10", talk=("식욕을 잃어서 밥을 안 먹어", chat.HEALTH) + GRAPE)  # 앞의 아픈 이야기에 끌려가지 않는다
+ask("그럼 몇 개까지 괜찮아?", "health", has="판단할 수 없", talk=GRAPE)
 ask("강아지 입양 전에 뭘 확인해야 해?", "care", has="동의|가족|비용")
 ask("배변 훈련은 어떻게 해?", "care", has="칭찬|배변 장소", check=lambda o: o.sources)
-ask("발톱은 얼마나 자주 깎아?", "care", has="확인된 자료", check=lambda o: not o.sources)
+ask("사료는 하루에 몇 번 줘?", "care", has="확인된 자료", check=lambda o: not o.sources)
 
 # ---------- 법령 ----------
 ask("목줄 안 하면 과태료 얼마야?", "law", has="20만", no="40만|60만")

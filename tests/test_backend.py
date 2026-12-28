@@ -227,3 +227,12 @@ def test_과태료_상한액은_금액표에_다_있을_때만_뺀다(broken, ke
         "벌칙조문": [{"조문": "제101조(과태료)", "원문": "300만원 이하의 과태료", "위반하면_이_조문": broken}]}})
     material, _ = law.lookup(["danger"])
     assert "1차 100만원" in material and ("300만원 이하" in material) == kept
+
+
+def test_지나간_아픈_이야기만_분류할_때_뺀다():
+    def talk(*texts):
+        return [chat.Turn(role=r, content=c) for r, c in zip(("user", "assistant") * 3, texts)]
+    grape = ("포도 먹어도 돼?", "포도는 주면 안 돼요.")
+    assert chat.recent(talk("밥을 안 먹어", chat.HEALTH, *grape)) == talk(*grape)
+    for now in (talk(*grape, "토해", chat.HEALTH), talk("토해", chat.HEALTH, "세종", "가기 전에 전화로 진료 여부를 확인하세요."), talk(*grape), []):
+        assert chat.recent(now) == now  # 아직 아픈 이야기 중이거나 아픈 이야기가 없으면 그대로
