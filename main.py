@@ -24,7 +24,7 @@ def animals(region: str, breed: str, lostDate: str):
         for page in range(1, 6):
             res = requests.get(URL, params={
                 "serviceKey": os.getenv("ANIMAL_API_KEY"),
-                "bgnde": lostDate.replace("-", ""), "endde": today,
+                "bgnde": lostDate.replace("-", "").replace(".", ""), "endde": today,
                 "upkind": "417000", "pageNo": page,
                 "numOfRows": 1000, "_type": "json",
             }, timeout=20)
