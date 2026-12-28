@@ -179,7 +179,7 @@ def respond(q: ChatIn) -> ChatOut:
         out.reply, out.sources = answer(r.question + where, material, sources)
 
     elif r.intent == "care":
-        docs = search_care_docs(r.question)
+        docs = search_care_docs(f"{q.message}\n{r.question}")  # 다듬은 질문만 넣으면 맞는 글이 밀려날 때가 있다
         out.reply, out.sources = answer(r.question, "\n\n".join(d["content"] for d in docs),
                                         [{"title": d["title"], "url": d["url"]} for d in docs])
 

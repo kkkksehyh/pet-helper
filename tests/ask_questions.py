@@ -73,7 +73,8 @@ ask("강아지 포도 먹어도 돼?", "care", has="포도", no="판단할 수 �
 ask("초콜릿은 왜 안 돼?", "care", has="중독", check=lambda o: o.sources)
 ask("간식은 하루에 얼마나 줘도 돼?", "care", has="10")
 ask("강아지 입양 전에 뭘 확인해야 해?", "care", has="동의|가족|비용")
-ask("배변 훈련은 어떻게 해?", "care", has="확인된 자료", check=lambda o: not o.sources)
+ask("배변 훈련은 어떻게 해?", "care", has="칭찬|배변 장소", check=lambda o: o.sources)
+ask("발톱은 얼마나 자주 깎아?", "care", has="확인된 자료", check=lambda o: not o.sources)
 
 # ---------- 법령 ----------
 ask("목줄 안 하면 과태료 얼마야?", "law", has="20만", no="40만|60만")
