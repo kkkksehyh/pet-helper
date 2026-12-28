@@ -12,7 +12,7 @@ from openai import OpenAI
 load_dotenv(override=True)
 
 # 거리가 이 값보다 크면 관련 없는 자료로 본다 (작을수록 비슷함)
-MAX_DISTANCE = 0.65
+MAX_DISTANCE = 0.67
 
 
 def _parse(text):
