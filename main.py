@@ -7,6 +7,9 @@ from fastapi.staticfiles import StaticFiles
 
 load_dotenv()
 app = FastAPI()
+from backend.chat import router
+app.include_router(router)
+
 URL = "https://apis.data.go.kr/1543061/abandonmentPublicService_v2/abandonmentPublic_v2"
 
 def day(s):  # 20261224 -> 2026-12-24
