@@ -57,7 +57,7 @@ $('edit').onsubmit=e=>{e.preventDefault();let next={...state,pet:Object.fromEntr
  try{localStorage.setItem(key,JSON.stringify(next));state=next;toast('우리 아이 정보가 저장되었어요.')}
  catch{$('problem').textContent='저장하지 못했어요. 기기의 저장 공간을 확인하세요.'}};
 $('clear').onclick=()=>{if(!confirm('사진, 아이 정보, 체크 기록과 현재 대화를 지울까요?'))return;
- try{localStorage.removeItem(key);state={};photo='';render();toast('정보를 지웠어요.')}
+ try{localStorage.removeItem(key);localStorage.removeItem('pet-guide-talks');state={};photo='';render();toast('정보를 지웠어요.')}
  catch{$('problem').textContent='정보를 지우지 못했어요.'}};
 </script>
 </body></html>
