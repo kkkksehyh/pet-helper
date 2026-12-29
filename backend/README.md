@@ -13,6 +13,26 @@ python -m uvicorn main:app --port 8000
 
 http://localhost:8000 을 엽니다. 예전 데모 화면이 나오면 Ctrl+F5를 누릅니다. `static/index.html`을 바로 열면 채팅이 되지 않으니 꼭 서버를 켜서 열어야 합니다. 끌 때는 터미널에서 Ctrl+C를 누릅니다.
 
+## 돌봄 자료 DB
+
+돌봄 질문(음식, 간식, 배변 훈련 등)은 DB에 저장한 글로 답합니다. 각자 PC에서 처음 한 번 준비합니다. DB가 꺼져 있어도 서버는 켜지지만, 돌봄 질문에는 "확인된 자료가 없어서 답하기 어려워요"라고만 합니다.
+
+1. Docker Desktop을 켜고 DB를 만듭니다. `내비번`은 원하는 것으로 바꿉니다.
+   ```powershell
+   docker run -d --name petdb -e POSTGRES_PASSWORD=내비번 -e POSTGRES_DB=petdb -p 127.0.0.1:5433:5432 -v petdata:/var/lib/postgresql/data pgvector/pgvector:pg17
+   ```
+2. `.env`에 `DB_URL=postgresql://postgres:내비번@localhost:5433/petdb`를 적습니다.
+3. **`data-rag` 폴더 안에서** 글을 저장합니다. 다른 폴더에서 실행하면 글을 찾지 못해 DB가 비워집니다.
+   ```powershell
+   cd data-rag
+   python save.py
+   cd ..
+   ```
+
+PC를 다시 켠 뒤에는 `docker start petdb`만 하면 됩니다. 글은 `data-rag/docs`에 넣고, 바꾼 뒤에는 3번을 다시 합니다.
+
+## 법령 질문이 느릴 때
+
 서버를 켠 뒤 법령 질문은 주제마다 처음 한 번만 몇 초 더 걸립니다. 법제처에서 조문을 받아 와 저장해 두기 때문이라, 발표 전에 한 번씩 물어봐 두면 빨라요.
 
 ## 키
@@ -24,6 +44,7 @@ http://localhost:8000 을 엽니다. 예전 데모 화면이 나오면 Ctrl+F5�
 | `OPENAI_API_KEY` | 질문 분류와 답변 | 채팅이 "지금은 답변을 만들지 못했어요"라고만 함 |
 | `HOSPITAL_API_KEY` | 동물병원 찾기 | "아직 연결되지 않았어요"라고 함 |
 | `ANIMAL_API_KEY` | 구조동물 공고 (`main.py`) | 공고를 불러오지 못함 |
+| `DB_URL` | 돌봄 자료 검색 | 돌봄 질문에 "확인된 자료가 없어서"라고만 함 |
 
 법령 MCP는 키가 필요 없습니다. 병원 키는 [공공데이터포털](https://www.data.go.kr/data/15154952/openapi.do)에서 활용신청을 하고 **일반 인증키(Decoding)** 를 넣은 뒤, 이렇게 확인합니다.
 
@@ -41,7 +62,8 @@ python -c "from backend import chat, hospital; print(hospital.find('세종'))"
 | `backend/law.py` | 법제처 MCP에서 조문과 과태료를 가져옴. 주제마다 볼 조문은 `TOPICS`에 정해 둠 |
 | `backend/checklist.py` | 나이, 견종, 지역으로 할 일을 고름 (AI 없음) |
 | `backend/hospital.py` | 세종시 동물병원 찾기 |
-| `backend/rag.py` | 돌봄 자료 검색. **임시 코드**이고, 데이터·RAG 담당의 검색으로 바꿀 자리 |
+| `backend/rag.py` | 돌봄 자료 검색. DB에서 질문과 비슷한 글을 찾음 |
+| `data-rag/` | 돌봄 글(`docs`)과, 글을 DB에 저장하는 `save.py` |
 
 건강 질문은 AI가 답을 쓰지 않고, 동물병원에 전화하라는 정해 둔 문구만 나갑니다.
 
@@ -53,4 +75,4 @@ python -m pytest tests -q
 python -m tests.ask_questions
 ```
 
-첫 시험은 인터넷 없이 몇 초면 끝납니다. `ask_questions`는 진짜 AI에게 85개를 묻고 채점하며, 한 번에 20원쯤 듭니다.
+첫 시험은 인터넷 없이 몇 초면 끝납니다. `ask_questions`는 DB를 켠 채로 실행하며, 진짜 AI에게 88개를 묻고 채점하며, 한 번에 20원쯤 듭니다.

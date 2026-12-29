@@ -117,11 +117,20 @@ def client():  # 처음 쓸 때 만든다: 키가 없어도 서버와 구조동�
     return OpenAI(timeout=15, max_retries=1)
 
 
+def recent(history):
+    """최근 대화 6개. 아픈 이야기를 한 뒤 다른 이야기로 넘어갔으면 아픈 이야기는 뺀다: 새 질문까지 아픈 것으로 볼 때가 있다."""
+    turns = history[-6:]
+    if not turns or re.search("병원|진료", turns[-1].content):  # 병원 안내가 마지막이면 아직 아픈 이야기 중이다
+        return turns
+    sick = {i for i, t in enumerate(turns) if t.role == "assistant" and t.content.startswith(HEALTH)}
+    return [t for i, t in enumerate(turns) if i not in sick and i + 1 not in sick]
+
+
 def classify(q: ChatIn) -> Route:
     """질문 종류를 고르고, 새로 말한 강아지 정보를 뽑는다."""
     topics = "\n".join(f"- {name}: {t['about']}" for name, t in law.TOPICS.items())
     rules = ROUTER.format(topics=topics, asking=ASKING.format(q.context) if q.context else "")
-    talk = [{"role": t.role, "content": t.content[:500]} for t in q.history[-6:]] + [{"role": "user", "content": q.message}]
+    talk = [{"role": t.role, "content": t.content[:500]} for t in recent(q.history)] + [{"role": "user", "content": q.message}]
     return client().responses.parse(model=MODEL, reasoning=EFFORT, instructions=rules, input=talk, text_format=Route).output_parsed
 
 
@@ -179,7 +188,7 @@ def respond(q: ChatIn) -> ChatOut:
         out.reply, out.sources = answer(r.question + where, material, sources)
 
     elif r.intent == "care":
-        docs = search_care_docs(r.question)
+        docs = search_care_docs(f"{q.message}\n{r.question}")  # 다듬은 질문만 넣으면 맞는 글이 밀려날 때가 있다
         out.reply, out.sources = answer(r.question, "\n\n".join(d["content"] for d in docs),
                                         [{"title": d["title"], "url": d["url"]} for d in docs])
 
