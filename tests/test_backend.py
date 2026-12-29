@@ -1,5 +1,6 @@
 """인터넷도 키도 없이 몇 초 만에 도는 시험. backend 폴더가 보이는 곳에서: python -m pytest tests -q"""
 import json
+import re
 from types import SimpleNamespace as Obj
 
 import anyio
@@ -22,7 +23,7 @@ def broken(*args, **kwargs):
 @pytest.fixture(autouse=True)
 def no_key(monkeypatch):  # .env에 키가 있어도 진짜 병원 API를 부르지 않게
     monkeypatch.delenv("HOSPITAL_API_KEY", raising=False)
-    hospital._sejong.cache_clear()
+    hospital._fetch.cache_clear()
 
 
 @pytest.fixture
@@ -48,11 +49,16 @@ def ai_says(monkeypatch):
 
 @pytest.fixture
 def hospitals(monkeypatch):
-    """병원 API가 body를 돌려준다고 친다."""
+    """병원 API가 body를 돌려준다고 친다. 목록이면 진짜처럼 주소 조건에 맞는 것만 준다."""
     def go(body):
-        hospital._sejong.cache_clear()
+        def get(url, params, timeout):
+            like, items = params["cond[ROAD_NM_ADDR::LIKE]"].replace("%", ".*"), (body.get("items") or {})
+            if isinstance(items, dict) and isinstance(items.get("item"), list):
+                items = {"item": [h for h in items["item"] if not h["ROAD_NM_ADDR"] or re.search(like, h["ROAD_NM_ADDR"])]}
+            return Obj(raise_for_status=lambda: None, json=lambda: {"response": {"body": {"items": items}}})
+        hospital._fetch.cache_clear()
         monkeypatch.setenv("HOSPITAL_API_KEY", "시험")
-        monkeypatch.setattr(hospital.requests, "get", lambda *a, **k: Obj(raise_for_status=lambda: None, json=lambda: {"response": {"body": body}}))
+        monkeypatch.setattr(hospital.requests, "get", get)
     return go
 
 
@@ -210,11 +216,10 @@ def test_말한_동네를_먼저_보여_준다(hospitals):
     assert [c["name"] for c in cards][:2] == ["라", "나"] and note.startswith("종촌동 병원은 전화번호가 없어서")
     cards, note = hospital.find("세종 고운동")
     assert len(cards) == 3 and note.startswith("고운동에서는 찾지 못해서")
-    assert hospital.find("부산")[0] == hospital.find("여주시 세종대왕면")[0] == []
 
 
 def test_전화번호가_있는_곳을_먼저_보여_주고_가축_병원은_뺀다(hospitals):
-    names = [("24시 번호없음", ""), ("바론산업동물병원", "044-1"), ("명 축산동물병원", "044-2"), ("한우동물병원", "044-3"), ("한우리동물병원", "044-4"), ("24시 가", "044-5")]
+    names = [("24시 번호없음", ""), ("바론산업동물병원", "044-1"), ("명 축산동물병원", "044-2"), ("한우동물병원", "044-3"), ("한우리동물병원", "044-4"), ("한결동물병원(출장전문)", "044-6"), ("고양이병원", "044-7"), ("24시 가", "044-5")]
     hospitals({"items": {"item": [place(name, "나성동", tel) for name, tel in names]}})
     assert [c["name"] for c in hospital.find("세종 나성동")[0]] == ["24시 가", "한우리동물병원", "24시 번호없음"]
 
@@ -225,7 +230,48 @@ def test_병원이_한_곳뿐이어도_읽고_빈_응답은_저장하지_않는�
     hospitals({"items": ""})
     with pytest.raises(RuntimeError):
         hospital.find("세종")
-    assert hospital._sejong.cache_info().currsize == 0
+    assert hospital._fetch.cache_info().currsize == 0
+
+
+@pytest.mark.parametrize("region, city, words", [
+    ("세종 나성동", "세종", ["나성동"]), ("세종시나성동", "세종", ["나성동"]), ("여주시 세종대왕면", "", ["여주시", "세종대왕면"]),
+    ("서울시 강남구 역삼동 12-3", "서울", ["강남구", "역삼동"]), ("부산진구", "", ["부산진구"]), ("제주시", "", ["제주시"]), ("제주도 서귀포", "제주", ["서귀포"]),
+    ("광주시", "광주", []), ("경기 광주시", "경기", ["광주시"]), ("전라남도 순천시", "전라남", ["순천시"]), ("전남광주통합특별시 북구", "전남광주", ["북구"])])
+def test_지역을_시도와_나머지로_나눈다(region, city, words):
+    assert hospital.split_region(region) == (city, words)
+
+
+def test_전국에서_말한_지역의_병원만_찾는다(hospitals):
+    rows = {"서울": "서울특별시 중구 시험로 1 (신당동)", "부산": "부산광역시 중구 시험로 1 (중앙동)", "수원": "경기도 수원시 영통구 시험로 1 (매탄동)",
+            "수원로": "대전광역시 동구 수원로 1 (판암동)", "강동": "서울특별시 강동구 시험로 1 (길동)", "광주": "전남광주통합특별시 북구 시험로 1 (용봉동)",
+            "목포": "전남광주통합특별시 목포시 시험로 1 (상동)", "안동": "경상북도 안동시 시험로 1 (옥동)", "김해": "경상남도 김해시 시험로 1 (안동)"}
+    hospitals({"items": {"item": [{"BPLC_NM": n, "ROAD_NM_ADDR": a, "TELNO": "1"} for n, a in rows.items()]}})
+
+    def names(*region):
+        return [c["name"] for c in hospital.find(*region)[0]]
+    assert names("수원") == names("경기도 수원시 영통구 매탄동") == ["수원"]  # 도로 이름이 수원로인 대전 병원은 빠진다
+    assert names("동구") == ["수원로"] and names("안동") == ["안동"]  # 강동구, 김해시 안동은 빠진다
+    assert names("광주") == ["광주"] and names("전남 목포") == ["목포"]
+    assert names("중구") == [] and "시·도까지" in hospital.find("중구")[1]
+    assert names("중구", "부산 해운대구") == names("부산 중구") == ["부산"]  # 저장된 지역이 있으면 그 도시로 본다
+    assert "중구" not in hospital.find("서울")[1] and "시·군·구" in hospital.find("서울")[1]
+    assert hospital.find("수원시 없는동")[1].startswith("없는동에서는 찾지 못해서 수원시")
+    assert hospital.find("없는동네") == ([], hospital.NO_PLACE)
+
+
+def test_번호_없는_병원만_있으면_번호_있는_곳도_보이고_급할_때는_그곳이_먼저다(ask, hospitals):
+    rows = [(n, "고성군", "") for n in "가나다라"] + [("원주", "원주시", "033-1")]
+    hospitals({"items": {"item": [{"BPLC_NM": n, "ROAD_NM_ADDR": f"강원특별자치도 {gu} 시험로 1", "TELNO": tel} for n, gu, tel in rows]}})
+    assert [c["name"] for c in ask("hospital", pet={"region": "강원 고성군"})["cards"]] == ["가", "나", "원주"]
+    assert [c["name"] for c in ask("health", pet={"region": "강원 고성군"})["cards"]] == ["원주", "가", "나"]
+
+
+def test_지역을_더_자세히_말하면_저장된_지역을_바꾼다(ask, hospitals):
+    hospitals({"items": {"item": [{"BPLC_NM": "가", "ROAD_NM_ADDR": "부산광역시 중구 시험로 1", "TELNO": "1"}]}})
+    assert ask("hospital", told={"region": "부산 중구"}, pet={"region": "중구"})["fields"] == {"region": "부산 중구"}
+    assert ask("hospital", told={"region": "부산 중구"}, pet={"region": "세종"})["fields"] == {}  # 여행지일 수 있다
+    r = ask("health", pet={"region": "부산"})
+    assert r["reply"].startswith(chat.HEALTH) and "시·군·구" in r["reply"] and hospital.CALL not in r["reply"] and r["cards"]
 
 
 def test_병원_키가_없으면_아직_연결_전이라고_한다():
