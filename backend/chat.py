@@ -217,7 +217,10 @@ def respond(q: ChatIn) -> ChatOut:
         out.reply = HEALTH
         if pet["region"]:
             try:
-                out.cards, _ = hospital.find(pet["region"])
+                cards, note = hospital.find(pet["region"], q.pet.region)
+                out.cards = sorted(cards, key=lambda c: not c["phone"][0].isdigit())  # 급하니 전화할 수 있는 곳부터
+                note = note.removesuffix(hospital.CALL).strip()  # 전화하라는 말은 위에 이미 있다
+                out.reply += f" {note}" if note else ""
             except Exception as e:  # 병원 조회가 고장 나도 위 안내는 나가야 한다
                 print("병원 조회 오류:", type(e).__name__)
         else:  # missingFields로 물으면 화면이 위 안내를 지우므로 문장으로 덧붙인다
@@ -249,10 +252,10 @@ def respond(q: ChatIn) -> ChatOut:
 
     elif r.intent == "hospital":
         out.intent = "hospital"
-        # 이미 저장된 동네는 바꾸지 않는다: 여행지 병원을 물었을 수 있다
-        out.fields = {k: v for k, v in told.items() if k != "region" or not q.pet.region}
+        # 이미 저장된 동네는 바꾸지 않는다: 여행지 병원을 물었을 수 있다. "중구"를 "부산 중구"로 자세히 말한 것은 바꾼다
+        out.fields = {k: v for k, v in told.items() if k != "region" or v.endswith(q.pet.region)}
         if pet["region"]:
-            out.cards, out.reply = hospital.find(pet["region"])
+            out.cards, out.reply = hospital.find(pet["region"], q.pet.region)
         else:
             out.missingFields = ["region"]
 

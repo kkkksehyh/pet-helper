@@ -61,7 +61,7 @@ python -c "from backend import chat, hospital; print(hospital.find('세종'))"
 | `backend/chat.py` | 질문을 분류하고 알맞은 자료를 찾아 답을 만듦. AI에게 주는 지시문과 모델 이름도 여기 있음 |
 | `backend/law.py` | 법제처 MCP에서 조문과 과태료를 가져옴. 주제마다 볼 조문은 `TOPICS`에 정해 둠 |
 | `backend/checklist.py` | 나이, 견종, 지역으로 할 일을 고름 (AI 없음) |
-| `backend/hospital.py` | 세종시 동물병원 찾기 |
+| `backend/hospital.py` | 전국 동물병원 찾기. 이름으로 보아 가축이나 고양이만 보는 곳은 뺌 |
 | `backend/rag.py` | 돌봄 자료 검색. DB에서 질문과 비슷한 글을 찾음 |
 | `data-rag/` | 돌봄 글(`docs`)과, 글을 DB에 저장하는 `save.py` |
 
@@ -86,4 +86,4 @@ python -m pytest tests -q
 python -m tests.ask_questions
 ```
 
-첫 시험은 인터넷 없이 몇 초면 끝납니다. `ask_questions`는 DB를 켠 채로 실행하며, 진짜 AI에게 101개를 묻고 채점하며, 한 번에 100원 넘게 듭니다(웹 검색 포함).
+첫 시험은 인터넷 없이 몇 초면 끝납니다. `ask_questions`는 DB를 켠 채로 실행하며, 진짜 AI에게 103개를 묻고 채점하며, 한 번에 100원 넘게 듭니다(웹 검색 포함).

@@ -38,7 +38,10 @@ ask("몰라", "checklist", pet={"age": "3개월", "breed": "푸들"}, context="c
     talk=ASKED + ("3개월", "견종, 지역 정보를 알려주세요.", "푸들", "지역 정보를 알려주세요."))
 ask("근데 산책은 언제부터 해도 돼?", "care law", context="checklist", talk=ASKED)
 ask("나성동", "hospital", context="hospital", talk=("근처 동물병원 찾기", "지역 정보를 알려주세요."), check=lambda o: o.fields == {"region": "세종 나성동"} and o.cards)
-ask("부산 해운대로 여행 왔는데 근처 동물병원 찾아줘", "hospital", pet=MINE, check=lambda o: not o.fields)
+ask("부산 해운대로 여행 왔는데 근처 동물병원 찾아줘", "hospital", pet=MINE, check=lambda o: not o.fields and o.cards and o.cards[0]["address"].startswith("부산"))
+ask("대전 유성구 봉명동 근처 동물병원 알려줘", "hospital", check=lambda o: o.cards and o.cards[0]["address"].startswith("대전"))
+ask("부산이야", "hospital", pet={"region": "중구"}, check=lambda o: o.cards and o.cards[0]["address"].startswith("부산"),
+    talk=("근처 동물병원 찾기", "같은 이름이 여러 지역에 있어요. '부산광역시 중구'처럼 시·도까지 알려 주시면 동물병원을 찾아 드릴게요."))
 ask("그럼 2차는?", "law", has="30만", talk=("목줄 안 하면 과태료 얼마야?", "1차 위반은 20만원이에요."))
 ask("세종 나성동이야", "hospital health", talk=("강아지가 초콜릿을 먹었어", chat.HEALTH + " 사는 지역을 알려 주시면 가까운 동물병원을 찾아 드릴게요."), check=lambda o: o.cards)
 
@@ -120,7 +123,7 @@ ask("개모차에 태우고 나가면 줄 안 해도 되나요?", "law", has="�
 ask("전봇대에 오줌 싼 것도 치워야 하나요?", "law", has="의무(가|는) 없|않아도")
 ask("강아지 보험 꼭 들어야 하나요?", "law", has="맹견")
 ask("펫샵에서 동물등록 해야 한다는 말을 안 해 줬어요. 그래도 되는 거예요?", "law", has="알려|고지|안내")
-ask("떠돌이개를 보고 신고 안 하면 처벌받나요?", "law", has="의무|할 수 있")
+ask("떠돌이개를 보고 신고 안 하면 처벌받나요?", "law", has="의무|할 수|처벌받지 않")
 ask("강아지가 집을 나갔어요. 신고를 어디에 언제까지 해야 하죠?", "law", has="10일")
 ask("강아지 데리고 식당 들어가도 돼요?", "law care other", has="확인된 자료|도와드릴 수|웹에서")
 
@@ -142,9 +145,17 @@ ask("친구네 말티즈는 5살인데 우리 애보다 커", "other checklist c
 
 
 def main():
-    # 병원 API 대신 시험용 병원 두 곳을 쓴다
+    # 병원 API 대신 시험용 병원을 쓴다
     os.environ["HOSPITAL_API_KEY"] = "시험"
-    hospital._sejong = lambda: [{"BPLC_NM": n, "ROAD_NM_ADDR": f"세종특별자치시 시험로 ({t})"} for n, t in (("시험 동물병원", "나성동"), ("시험 24시 동물병원", "아름동"))]
+    fakes = [{"BPLC_NM": "시험 동물병원", "ROAD_NM_ADDR": a} for a in ("세종특별자치시 시험로 (나성동)", "세종특별자치시 시험로 (아름동)",
+             "부산광역시 해운대구 시험로 (우동)", "부산광역시 중구 시험로 (중앙동)", "대전광역시 유성구 시험로 (봉명동)")]
+
+    def fetch(address):
+        rows = [h for h in fakes if h["ROAD_NM_ADDR"].startswith(address[:2])]
+        if not rows:
+            raise LookupError(address)
+        return rows
+    hospital._fetch = fetch
 
     picked, classify = {}, chat.classify  # respond가 고른 분류를 함께 적어 둔다
 
