@@ -76,6 +76,17 @@ def test_건강_질문은_AI가_답을_쓰지_않고_고장이_나도_병원_안
         assert r["reply"] == chat.HEALTH and len(r["cards"]) == found and r["missingFields"] == []
 
 
+def test_아픈_이야기에_이어_먹일_것을_물으면_병원_말을_붙이되_갇히지_않는다(ask, monkeypatch):
+    monkeypatch.setattr(chat, "search_care_docs", lambda question: [])
+    monkeypatch.setattr(chat, "search_web", lambda *a: ("", []))
+    sick = [{"role": "user", "content": "밥을 안 먹어"}, {"role": "assistant", "content": chat.HEALTH}]
+    assert ask("care", message="간식은 얼마나 줘?", history=sick)["reply"] == chat.IF_SICK + chat.NOT_FOUND
+    assert ask("care", message="산책 준비물은?", history=sick)["reply"] == chat.NOT_FOUND
+    after = sick + [{"role": "user", "content": "간식은 얼마나 줘?"}, {"role": "assistant", "content": chat.IF_SICK + "조금만 줘요."}]
+    assert ask("care", message="포도 먹여도 돼?", history=after)["reply"] == chat.NOT_FOUND
+    assert len(chat.recent([chat.Turn(**t) for t in after])) == 2  # 지나간 아픈 이야기는 분류할 때도 빠진다
+
+
 def test_AI가_고장_나도_병원에_전화하라고_한다(monkeypatch):
     monkeypatch.setattr(chat, "client", broken)
     r = web.post("/chat", json={"message": "강아지가 포도를 먹었어"})
@@ -109,6 +120,32 @@ def test_법령과_돌봄_답에는_출처가_붙는다(ask, ai_says, monkeypatc
         ai_says("답이에요.")
         r = ask(intent)
         assert r["reply"] == "답이에요." and r["sources"][0]["title"] == title
+
+
+def test_자료에_없는_돌봄_질문과_날씨만_웹에서_찾는다(ask, monkeypatch):
+    asked = []
+    monkeypatch.setattr(law, "lookup", lambda topics: ("", []))
+    monkeypatch.setattr(chat, "search_care_docs", lambda question: [])
+    monkeypatch.setattr(chat, "search_web", lambda question, rules, sites: asked.append(sites) or ("웹 답.", [{"title": "글", "url": "https://akc.org"}]))
+    assert ask("care")["reply"].endswith("웹에서 찾았어요. 웹 답.") and ask("weather", pet={"region": "나성동"})["reply"] == "웹 답."
+    assert "지역" in ask("weather")["reply"]
+    for intent in ("health", "law", "hospital", "checklist", "animals", "other"):
+        ask(intent)
+    assert asked == [chat.PET_SITES, chat.WEATHER_SITES]
+
+
+def test_웹_답은_허락한_사이트의_출처가_있을_때만_쓴다(monkeypatch):
+    def search(text, *urls):
+        said = Obj(output_text=text, output=[Obj(type="web_search_call"), Obj(type="message", content=[
+            Obj(annotations=[Obj(type="url_citation", url=url, title="글") for url in urls])])])
+        monkeypatch.setattr(chat, "client", lambda: Obj(with_options=lambda **k: Obj(responses=Obj(create=lambda **k: said))))
+        return chat.search_web("질문", "규칙", ["akc.org"])
+    good = "https://www.akc.org/nails"
+    assert search(f"**3주**마다 깎아요. ([akc.org]({good}))", good) == ("3주마다 깎아요.", [{"title": "글", "url": good}])
+    for text, urls in (("출처가 없어요.", []), ("다른 곳이에요.", ["https://blog.com/akc.org"]), ("흉내 낸 곳이에요.", ["https://evilakc.org/"]), ("NO_DATA", [good])):
+        assert search(text, *urls) == ("", [])
+    monkeypatch.setattr(chat, "client", broken)
+    assert chat.search_web("질문", "규칙", ["akc.org"]) == ("", [])
 
 
 @pytest.mark.parametrize("typed, region", [(" 나성동 ", "세종 나성동"), ("조치원", "세종 조치원"), ("세종 나성동", "세종 나성동"), ("하동군 금남면", "하동군 금남면"), (None, "")])

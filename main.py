@@ -10,6 +10,12 @@ app = FastAPI()
 from backend.chat import router
 app.include_router(router)
 
+@app.middleware("http")
+async def check_new_files(request, call_next):  # 없으면 브라우저가 저장해 둔 예전 화면을 계속 보여 줄 때가 있다
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
 URL = "https://apis.data.go.kr/1543061/abandonmentPublicService_v2/abandonmentPublic_v2"
 
 def day(s):  # 20261224 -> 2026-12-24
