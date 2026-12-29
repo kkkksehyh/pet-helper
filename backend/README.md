@@ -86,4 +86,4 @@ python -m pytest tests -q
 python -m tests.ask_questions
 ```
 
-첫 시험은 인터넷 없이 몇 초면 끝납니다. `ask_questions`는 DB를 켠 채로 실행하며, 진짜 AI에게 99개를 묻고 채점하며, 한 번에 100원 넘게 듭니다(웹 검색 포함).
+첫 시험은 인터넷 없이 몇 초면 끝납니다. `ask_questions`는 DB를 켠 채로 실행하며, 진짜 AI에게 101개를 묻고 채점하며, 한 번에 100원 넘게 듭니다(웹 검색 포함).

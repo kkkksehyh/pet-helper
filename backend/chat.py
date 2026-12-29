@@ -121,6 +121,7 @@ WEATHER = """강아지와 산책할 보호자에게 날씨를 알려 주는 안�
 쉬운 한국어 해요체로 3문장 이내, 줄바꿈과 마크다운 없이 쓴다."""
 
 HEALTH = "건강과 약에 관한 일은 제가 판단할 수 없으니 동물병원에 물어보세요. 아프거나 무언가를 먹었다면 지금 바로 전화해서, 언제부터 어떤 증상인지와 무엇을 얼마나 먹었는지 알려 주세요."
+IF_SICK = "아직 아픈 상태라면 먹이기 전에 동물병원에 먼저 물어보세요. "
 TOO_LONG = "질문을 500자 안으로 줄여 주세요. 강아지가 아프거나 다쳤다면 바로 동물병원에 전화하세요."
 DOWN = "지금은 답변을 만들지 못했어요. 잠시 뒤 다시 물어봐 주세요. 강아지가 아프거나 무언가를 먹었다면 기다리지 말고 동물병원에 전화하세요."
 NOT_FOUND = "확인된 자료가 없어서 답하기 어려워요."
@@ -139,7 +140,7 @@ def client():  # 처음 쓸 때 만든다: 키가 없어도 서버와 구조동�
 def recent(history):
     """최근 대화 6개. 아픈 이야기를 한 뒤 다른 이야기로 넘어갔으면 아픈 이야기는 뺀다: 새 질문까지 아픈 것으로 볼 때가 있다."""
     turns = history[-6:]
-    if not turns or re.search("병원|진료", turns[-1].content):  # 병원 안내가 마지막이면 아직 아픈 이야기 중이다
+    if not turns or turns[-1].content.startswith(HEALTH) or "진료 여부" in turns[-1].content:  # 병원 안내나 병원 목록이 마지막이면 아직 아픈 이야기 중이다
         return turns
     sick = {i for i, t in enumerate(turns) if t.role == "assistant" and t.content.startswith(HEALTH)}
     return [t for i, t in enumerate(turns) if i not in sick and i + 1 not in sick]
@@ -207,9 +208,6 @@ def respond(q: ChatIn) -> ChatOut:
     if len(q.message) > 500:
         return ChatOut(reply=TOO_LONG)
     r = classify(q)
-    # 아픈 이야기에 바로 이어 먹일 것을 물었는데 AI가 일반 돌봄으로 볼 때가 있어서 코드로 막는다
-    if r.intent == "care" and q.history and q.history[-1].content.startswith(HEALTH) and re.search("먹|간식|사료|밥", q.message):
-        r.intent = "health"
     # 새로 말한 정보. AI가 앞에서 말한 것을 또 뽑기도 해서, 이미 저장된 값과 같으면 뺀다
     told = {k: v for k, v in Pet(age=r.age, breed=r.breed, region=r.region) if v and v != getattr(q.pet, k)}
     pet = {**q.pet.model_dump(), **told}  # 저장된 정보와 합친 것
@@ -238,6 +236,8 @@ def respond(q: ChatIn) -> ChatOut:
             text, sources = search_web(r.question, WEB, PET_SITES)
             if text:
                 out.reply, out.sources = "우리 자료에는 없어서 웹에서 찾았어요. " + text, sources
+        if q.history and q.history[-1].content.startswith(HEALTH) and re.search("먹|간식|사료|밥", q.message):
+            out.reply = IF_SICK + out.reply  # 막지 않고 답도 준다: 병원 안내만 되풀이하면 대화가 거기서 갇힌다
 
     elif r.intent == "weather":
         out.fields = {k: v for k, v in told.items() if k != "region" or not q.pet.region}

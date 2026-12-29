@@ -76,13 +76,15 @@ def test_건강_질문은_AI가_답을_쓰지_않고_고장이_나도_병원_안
         assert r["reply"] == chat.HEALTH and len(r["cards"]) == found and r["missingFields"] == []
 
 
-def test_아픈_이야기에_이어_먹일_것을_물으면_병원_안내를_한다(ask, monkeypatch):
+def test_아픈_이야기에_이어_먹일_것을_물으면_병원_말을_붙이되_갇히지_않는다(ask, monkeypatch):
     monkeypatch.setattr(chat, "search_care_docs", lambda question: [])
     monkeypatch.setattr(chat, "search_web", lambda *a: ("", []))
     sick = [{"role": "user", "content": "밥을 안 먹어"}, {"role": "assistant", "content": chat.HEALTH}]
-    assert ask("care", message="간식은 얼마나 줘?", history=sick)["reply"].startswith(chat.HEALTH)
+    assert ask("care", message="간식은 얼마나 줘?", history=sick)["reply"] == chat.IF_SICK + chat.NOT_FOUND
     assert ask("care", message="산책 준비물은?", history=sick)["reply"] == chat.NOT_FOUND
-    assert ask("care", message="간식은 얼마나 줘?")["reply"] == chat.NOT_FOUND
+    after = sick + [{"role": "user", "content": "간식은 얼마나 줘?"}, {"role": "assistant", "content": chat.IF_SICK + "조금만 줘요."}]
+    assert ask("care", message="포도 먹여도 돼?", history=after)["reply"] == chat.NOT_FOUND
+    assert len(chat.recent([chat.Turn(**t) for t in after])) == 2  # 지나간 아픈 이야기는 분류할 때도 빠진다
 
 
 def test_AI가_고장_나도_병원에_전화하라고_한다(monkeypatch):
