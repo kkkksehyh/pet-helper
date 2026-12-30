@@ -1,0 +1,33 @@
+name: pethelper
+services:
+  petdb:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: petdb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - petdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d petdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    image: ${DOCKERHUB_USER:?}/pet-helper:latest
+    restart: unless-stopped
+    ports:
+      - "80:8000"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?}
+      ANIMAL_API_KEY: ${ANIMAL_API_KEY:?}
+      HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:?}
+      # 서버 안에서는 localhost가 아니라 petdb라는 이름으로 DB를 찾는다
+      DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@petdb:5432/petdb
+    depends_on:
+      petdb:
+        condition: service_healthy
+
+volumes:
+  petdata:
